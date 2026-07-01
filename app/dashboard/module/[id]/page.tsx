@@ -1,13 +1,5 @@
-import { notFound } from 'next/navigation';
-import { ModuleClient } from './ModuleClient';
-import { getModuleBySlug } from '@/lib/course';
+import { redirect } from 'next/navigation';
 
 export default async function ModulePage({ params }: { params: { id: string } }) {
-  const moduleItem = await getModuleBySlug(params.id);
-
-  if (!moduleItem) {
-    notFound();
-  }
-
-  return <ModuleClient moduleItem={moduleItem} />;
+  redirect(`/modules/${params.id}`);
 }

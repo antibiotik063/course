@@ -1,40 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
-import { useCourseProgress } from '@/hooks/use-course-progress';
-import { CourseLesson } from '@/lib/course';
+import { useCoursePlatform } from '@/hooks/use-course-platform';
+import type { CourseLesson } from '@/lib/course';
 
 interface LessonActionsProps {
   currentLesson: CourseLesson;
   allLessonIds: string[];
+  defaultOpenModuleSlugs: string[];
   previousLesson: CourseLesson | null;
   nextLesson: CourseLesson | null;
-  nextModuleFirstLesson: CourseLesson | null;
 }
 
 export function LessonActions({
   currentLesson,
   allLessonIds,
+  defaultOpenModuleSlugs,
   previousLesson,
   nextLesson,
-  nextModuleFirstLesson,
 }: LessonActionsProps) {
-  const router = useRouter();
-  const { user, loading } = useAuth();
-  const { completedSet, markLessonComplete } = useCourseProgress(allLessonIds);
+  const { completedSet, markLessonComplete } = useCoursePlatform(allLessonIds, defaultOpenModuleSlugs);
   const isCompleted = completedSet.has(currentLesson.id);
-  const suggestedNextLesson = nextLesson || nextModuleFirstLesson;
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/auth/login');
-    }
-  }, [loading, router, user]);
 
   return (
     <>
@@ -56,7 +44,7 @@ export function LessonActions({
 
         <div className="flex flex-wrap gap-3">
           <Button
-            onClick={() => markLessonComplete(currentLesson.id)}
+            onClick={() => markLessonComplete(currentLesson.id, currentLesson.href)}
             className="btn-primary"
             disabled={isCompleted}
           >
@@ -75,14 +63,14 @@ export function LessonActions({
         </div>
       </div>
 
-      {suggestedNextLesson && (
+      {nextLesson && (
         <div className="glass-card rounded-2xl p-6 mt-8">
           <p className="text-sm uppercase tracking-[0.2em] text-muted-foreground mb-2">Продолжение</p>
-          <h2 className="text-2xl font-semibold text-white mb-3">После этого урока можно сразу перейти дальше</h2>
+          <h2 className="text-2xl font-semibold text-white mb-3">После этого урока можно сразу идти дальше</h2>
           <p className="text-muted-foreground mb-5">
-            Платформа автоматически подсказывает следующий шаг, чтобы студенту было проще двигаться по курсу без лишних кликов.
+            Платформа запоминает прогресс и помогает быстро вернуться к следующему шагу без лишней навигации.
           </p>
-          <Link href={suggestedNextLesson.href}>
+          <Link href={nextLesson.href}>
             <Button className="btn-primary group">
               Перейти дальше
               <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />

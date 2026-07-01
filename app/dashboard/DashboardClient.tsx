@@ -1,47 +1,48 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { ArrowRight, BookOpen, Crown, Lock, LogOut, TrendingUp } from 'lucide-react';
+import { ArrowRight, BookOpen, Crown, Lock, Sparkles, TrendingUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useAuth } from '@/contexts/AuthContext';
-import { useCourseProgress } from '@/hooks/use-course-progress';
-import { CourseModule } from '@/lib/course';
+import { useCoursePlatform } from '@/hooks/use-course-platform';
+import type { CourseModule } from '@/lib/course';
 
 interface DashboardClientProps {
   modules: CourseModule[];
 }
 
+function getModuleProgress(moduleItem: CourseModule, completedLessonIds: Set<string>) {
+  const completedLessons = moduleItem.lessons.filter((lesson) => completedLessonIds.has(lesson.id)).length;
+  const totalLessons = moduleItem.lessons.length;
+
+  return {
+    completedLessons,
+    totalLessons,
+    percent: totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0,
+  };
+}
+
 export function DashboardClient({ modules }: DashboardClientProps) {
-  const router = useRouter();
-  const { user, profile, loading, signOut } = useAuth();
   const allLessonIds = modules.flatMap((moduleItem) => moduleItem.lessons.map((lesson) => lesson.id));
-  const { completedSet, completedCount, totalCount, progressPercent } = useCourseProgress(allLessonIds);
+  const defaultOpenModuleSlugs = modules.filter((moduleItem) => moduleItem.defaultOpen).map((moduleItem) => moduleItem.slug);
+  const {
+    hydrated,
+    completedSet,
+    completedCount,
+    totalCount,
+    progressPercent,
+    lastLessonHref,
+    openModuleSet,
+  } = useCoursePlatform(allLessonIds, defaultOpenModuleSlugs);
 
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/auth/login');
-    }
-  }, [loading, router, user]);
-
-  if (loading || !user || !profile) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
-  const completedModules = modules.filter((moduleItem) =>
-    moduleItem.lessons.length > 0 && moduleItem.lessons.every((lesson) => completedSet.has(lesson.id))
-  );
+  const accessibleModules = modules.filter((moduleItem) => openModuleSet.has(moduleItem.slug));
+  const lastLesson =
+    modules.flatMap((moduleItem) => moduleItem.lessons).find((lesson) => lesson.href === lastLessonHref) || null;
   const nextLesson =
-    modules
-      .filter((moduleItem) => !moduleItem.isLocked)
-      .flatMap((moduleItem) => moduleItem.lessons)
-      .find((lesson) => !completedSet.has(lesson.id)) || modules[0]?.lessons[0];
+    lastLesson ||
+    accessibleModules.flatMap((moduleItem) => moduleItem.lessons).find((lesson) => !completedSet.has(lesson.id)) ||
+    accessibleModules[0]?.lessons[0] ||
+    modules[0]?.lessons[0] ||
+    null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -57,48 +58,40 @@ export function DashboardClient({ modules }: DashboardClientProps) {
             </span>
           </Link>
 
-          <Button
-            variant="ghost"
-            onClick={signOut}
-            className="text-muted-foreground hover:text-destructive"
-          >
-            <LogOut className="w-4 h-4 mr-2" />
-            Выйти
-          </Button>
+          <div className="flex items-center gap-3 text-sm text-muted-foreground">
+            <Sparkles className="w-4 h-4 text-gold-500" />
+            Mock student access
+          </div>
         </div>
       </header>
 
       <div className="max-w-7xl mx-auto px-6 py-8">
         <div className="glass-card rounded-2xl p-6 mb-8">
-          <div className="flex flex-col lg:flex-row items-start lg:items-center gap-6">
-            <Avatar className="w-20 h-20 border-2 border-gold-500/30">
-              <AvatarFallback className="bg-secondary text-2xl gold-text">
-                {profile.full_name.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
+          <div className="flex flex-col lg:flex-row lg:items-center gap-6">
+            <div className="w-16 h-16 rounded-2xl gold-gradient flex items-center justify-center shrink-0">
+              <BookOpen className="w-8 h-8 text-black" />
+            </div>
 
             <div className="flex-1">
-              <h1 className="text-2xl font-bold text-white mb-1">Добро пожаловать, {profile.full_name}!</h1>
-              <p className="text-muted-foreground mb-4">{profile.email}</p>
-              <div className="flex flex-wrap items-center gap-6">
-                <div className="flex items-center gap-2">
+              <h1 className="text-3xl font-bold text-white mb-2">Добро пожаловать в кабинет ученика</h1>
+              <p className="text-muted-foreground mb-4">
+                Здесь виден ваш прогресс, последний открытый урок и все модули курса.
+              </p>
+              <div className="flex flex-wrap items-center gap-6 text-sm">
+                <span className="flex items-center gap-2 text-muted-foreground">
                   <TrendingUp className="w-4 h-4 text-gold-500" />
-                  <span className="text-sm text-muted-foreground">Прогресс курса</span>
-                  <span className="text-sm font-semibold gold-text">{progressPercent}%</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-gold-500" />
-                  <span className="text-sm text-muted-foreground">
-                    {completedCount}/{totalCount} уроков завершено
-                  </span>
-                </div>
-                <div className="text-sm text-muted-foreground">
-                  {completedModules.length}/{modules.length} модулей закрыто полностью
-                </div>
+                  Прогресс курса: <span className="gold-text font-semibold">{progressPercent}%</span>
+                </span>
+                <span className="text-muted-foreground">
+                  {completedCount}/{totalCount} уроков завершено
+                </span>
+                <span className="text-muted-foreground">
+                  Открыто модулей: {accessibleModules.length}/{modules.length}
+                </span>
               </div>
             </div>
 
-            <div className="w-full lg:w-56">
+            <div className="w-full lg:w-64">
               <div className="text-sm text-muted-foreground mb-2">Общий прогресс</div>
               <div className="h-2 rounded-full bg-secondary overflow-hidden">
                 <div className="h-full bg-gold-500 transition-all duration-300" style={{ width: `${progressPercent}%` }} />
@@ -107,70 +100,100 @@ export function DashboardClient({ modules }: DashboardClientProps) {
           </div>
         </div>
 
+        <div className="grid lg:grid-cols-[1.3fr_0.7fr] gap-6 mb-8">
+          <div className="glass-card rounded-2xl p-6">
+            <p className="text-sm uppercase tracking-[0.25em] text-muted-foreground mb-2">Продолжить</p>
+            <h2 className="text-2xl font-semibold text-white mb-3">Последний открытый урок</h2>
+            <p className="text-muted-foreground mb-5">
+              {lastLesson
+                ? `${lastLesson.moduleTitle} -> ${lastLesson.title}`
+                : 'Вы ещё не открывали уроки. Начните с первого доступного модуля.'}
+            </p>
+            {nextLesson && (
+              <Link href={nextLesson.href}>
+                <Button className="btn-primary h-12 px-6 group">
+                  Продолжить обучение
+                  <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                </Button>
+              </Link>
+            )}
+          </div>
+
+          <div className="glass-card rounded-2xl p-6">
+            <p className="text-sm uppercase tracking-[0.25em] text-muted-foreground mb-2">Статус</p>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Гидратация состояния</span>
+                <span className="text-white">{hydrated ? 'готово' : 'загрузка'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Последний урок</span>
+                <span className="text-white text-right">{lastLesson?.title || 'ещё не выбран'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Админка</span>
+                <Link href="/admin" className="text-gold-500 hover:text-gold-400">
+                  открыть
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="flex flex-wrap gap-4 mb-8">
-          {nextLesson && (
-            <Link href={nextLesson.href}>
-              <Button className="btn-primary h-14 text-lg px-8 group">
-                Продолжить обучение
-                <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
-              </Button>
-            </Link>
-          )}
-          <Link href="/dashboard/modules">
-            <Button variant="outline" className="btn-outline-gold h-14 px-8">
+          <Link href="/modules">
+            <Button variant="outline" className="btn-outline-gold h-12 px-6">
               Все модули
             </Button>
           </Link>
+          {nextLesson && (
+            <Link href={nextLesson.href}>
+              <Button className="btn-primary h-12 px-6">Продолжить обучение</Button>
+            </Link>
+          )}
         </div>
 
         <div>
-          <h2 className="text-xl font-semibold text-white mb-6">Ваш путь обучения</h2>
+          <h2 className="text-xl font-semibold text-white mb-6">Список всех модулей</h2>
           <div className="grid gap-4">
             {modules.map((moduleItem) => {
-              const moduleCompleted =
-                moduleItem.lessons.length > 0 && moduleItem.lessons.every((lesson) => completedSet.has(lesson.id));
-              const moduleLessonCount = moduleItem.lessons.filter((lesson) => completedSet.has(lesson.id)).length;
+              const isOpen = openModuleSet.has(moduleItem.slug);
+              const moduleProgress = getModuleProgress(moduleItem, completedSet);
 
               return (
-                <div
-                  key={moduleItem.id}
-                  className={`module-card ${moduleCompleted ? 'completed' : ''} ${moduleItem.isLocked ? 'locked' : ''}`}
-                >
+                <div key={moduleItem.id} className={`module-card ${isOpen ? '' : 'locked'}`}>
                   <div className="flex flex-col lg:flex-row lg:items-center gap-4">
                     <div
                       className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${
-                        moduleItem.isLocked ? 'bg-secondary border border-border' : 'gold-gradient'
+                        isOpen ? 'gold-gradient' : 'bg-secondary border border-border'
                       }`}
                     >
-                      {moduleItem.isLocked ? (
-                        <Lock className="w-6 h-6 text-muted-foreground" />
-                      ) : (
+                      {isOpen ? (
                         <span className="text-black font-bold text-lg">{String(moduleItem.number).padStart(2, '0')}</span>
+                      ) : (
+                        <Lock className="w-6 h-6 text-muted-foreground" />
                       )}
                     </div>
 
                     <div className="flex-1">
-                      <h3 className="text-lg font-semibold text-white mb-1">{moduleItem.title}</h3>
-                      <p className="text-sm text-muted-foreground mb-2">{moduleItem.description}</p>
-                      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <BookOpen className="w-4 h-4" />
-                          {moduleItem.lessons.length} уроков
+                      <div className="flex flex-wrap items-center gap-3 mb-2">
+                        <h3 className="text-lg font-semibold text-white">{moduleItem.title}</h3>
+                        <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                          {isOpen ? 'Открыт' : 'Закрыт'}
                         </span>
-                        <span>{Math.round((moduleLessonCount / Math.max(moduleItem.lessons.length, 1)) * 100)}% модуля</span>
+                      </div>
+                      <p className="text-sm text-muted-foreground mb-3">{moduleItem.description}</p>
+                      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+                        <span>{moduleItem.lessons.length} уроков</span>
+                        <span>{moduleProgress.percent}% завершено</span>
                       </div>
                     </div>
 
-                    {moduleItem.isLocked ? (
-                      <span className="text-sm text-muted-foreground">Откроется позже</span>
-                    ) : (
-                      <Link href={`/dashboard/module/${moduleItem.slug}`}>
-                        <Button className="btn-outline-gold group">
-                          {moduleCompleted ? 'Повторить модуль' : 'Открыть модуль'}
-                          <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                        </Button>
-                      </Link>
-                    )}
+                    <Link href={moduleItem.href}>
+                      <Button className="btn-outline-gold">
+                        {isOpen ? 'Открыть модуль' : 'Посмотреть статус'}
+                      </Button>
+                    </Link>
                   </div>
                 </div>
               );

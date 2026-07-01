@@ -1,8 +1,5 @@
-import { ModulesClient } from './ModulesClient';
-import { getCourseModules } from '@/lib/course';
+import { redirect } from 'next/navigation';
 
 export default async function ModulesPage() {
-  const modules = await getCourseModules();
-
-  return <ModulesClient modules={modules} />;
+  redirect('/modules');
 }

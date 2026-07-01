@@ -1,36 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, BookOpen, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAuth } from '@/contexts/AuthContext';
-import { useCourseProgress } from '@/hooks/use-course-progress';
-import { CourseModule } from '@/lib/course';
+import { useCoursePlatform } from '@/hooks/use-course-platform';
+import type { CourseModule } from '@/lib/course';
 
 interface ModulesClientProps {
   modules: CourseModule[];
 }
 
 export function ModulesClient({ modules }: ModulesClientProps) {
-  const router = useRouter();
-  const { user, loading } = useAuth();
-  const { completedSet } = useCourseProgress(modules.flatMap((moduleItem) => moduleItem.lessons.map((lesson) => lesson.id)));
-
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push('/auth/login');
-    }
-  }, [loading, router, user]);
-
-  if (loading || !user) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
+  const allLessonIds = modules.flatMap((moduleItem) => moduleItem.lessons.map((lesson) => lesson.id));
+  const defaultOpenModuleSlugs = modules.filter((moduleItem) => moduleItem.defaultOpen).map((moduleItem) => moduleItem.slug);
+  const { completedSet, openModuleSet } = useCoursePlatform(allLessonIds, defaultOpenModuleSlugs);
 
   return (
     <div className="min-h-screen bg-background">
@@ -44,30 +27,31 @@ export function ModulesClient({ modules }: ModulesClientProps) {
               <ArrowLeft className="w-4 h-4" />
               Назад в кабинет
             </Link>
-            <h1 className="text-3xl font-bold text-white">Модули курса</h1>
+            <h1 className="text-3xl font-bold text-white">Все модули курса</h1>
             <p className="text-muted-foreground mt-2">
-              Открытые модули можно проходить уже сейчас, остальные пока отображаются как закрытые.
+              Здесь показаны все модули, их статус доступа и прогресс по каждому блоку.
             </p>
           </div>
         </div>
 
         <div className="grid gap-4">
           {modules.map((moduleItem) => {
+            const isOpen = openModuleSet.has(moduleItem.slug);
             const completedLessons = moduleItem.lessons.filter((lesson) => completedSet.has(lesson.id)).length;
             const moduleProgress = Math.round((completedLessons / Math.max(moduleItem.lessons.length, 1)) * 100);
 
             return (
-              <div key={moduleItem.id} className={`module-card ${moduleItem.isLocked ? 'locked' : ''}`}>
+              <div key={moduleItem.id} className={`module-card ${isOpen ? '' : 'locked'}`}>
                 <div className="flex flex-col lg:flex-row lg:items-center gap-4">
                   <div
                     className={`w-14 h-14 rounded-xl flex items-center justify-center shrink-0 ${
-                      moduleItem.isLocked ? 'bg-secondary border border-border' : 'gold-gradient'
+                      isOpen ? 'gold-gradient' : 'bg-secondary border border-border'
                     }`}
                   >
-                    {moduleItem.isLocked ? (
-                      <Lock className="w-6 h-6 text-muted-foreground" />
-                    ) : (
+                    {isOpen ? (
                       <span className="text-black font-bold text-lg">{String(moduleItem.number).padStart(2, '0')}</span>
+                    ) : (
+                      <Lock className="w-6 h-6 text-muted-foreground" />
                     )}
                   </div>
 
@@ -75,7 +59,7 @@ export function ModulesClient({ modules }: ModulesClientProps) {
                     <div className="flex flex-wrap items-center gap-3 mb-2">
                       <h2 className="text-xl font-semibold text-white">{moduleItem.title}</h2>
                       <span className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-                        Модуль {moduleItem.number}
+                        {isOpen ? 'Открыт' : 'Закрыт'}
                       </span>
                     </div>
                     <p className="text-sm text-muted-foreground mb-3">{moduleItem.description}</p>
@@ -88,16 +72,12 @@ export function ModulesClient({ modules }: ModulesClientProps) {
                     </div>
                   </div>
 
-                  {moduleItem.isLocked ? (
-                    <span className="text-sm text-muted-foreground">Закрытый модуль</span>
-                  ) : (
-                    <Link href={`/dashboard/module/${moduleItem.slug}`}>
-                      <Button className="btn-outline-gold group">
-                        Перейти к урокам
-                        <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                      </Button>
-                    </Link>
-                  )}
+                  <Link href={moduleItem.href}>
+                    <Button className="btn-outline-gold group">
+                      Открыть модуль
+                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
+                    </Button>
+                  </Link>
                 </div>
               </div>
             );
