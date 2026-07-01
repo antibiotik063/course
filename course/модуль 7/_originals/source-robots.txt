@@ -1,0 +1,11 @@
+Пример эталонного robots.txt:
+
+Plaintext
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /account/
+Disallow: /api/
+Disallow: /auth/
+
+Sitemap: https://your-production-domain.com/sitemap.xml

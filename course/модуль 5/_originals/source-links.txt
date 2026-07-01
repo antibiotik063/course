@@ -1,0 +1,4 @@
+https://supabase.com/
+https://www.postgresql.org/
+https://vercel.com/
+https://t.me/BotFather
